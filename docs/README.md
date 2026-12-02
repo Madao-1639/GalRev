@@ -6,7 +6,7 @@
 
 | 文档 | 内容 |
 |---|---|
-| [methodology.md](methodology.md) | 跨引擎逆向方法论：证据与判据（字节覆盖不构成正确性证明、同引擎提假设自身定案）、写回与补丁工程（往返回归第一道闸、绝对偏移事故源、幂等复跑）、工程卫生。**任何工作开始前先读。** |
+| [methodology.md](methodology.md) | 跨引擎逆向方法论：证据与判据（字节覆盖不构成正确性证明、同引擎提假设自身定案）、写回与补丁工程（往返回归第一道闸、绝对偏移事故源、**DLL 注入载体与 `DllMain` 纪律**、**改引擎代码优先 1 字节旁路**、幂等复跑）、工程卫生。**任何工作开始前先读。** |
 
 ## AdvHD 引擎卷（MoeNovel / Amaneko 系，WillPlus 新引擎）
 
@@ -16,7 +16,7 @@
 |---|---|
 | [engines/advhd/file-formats.md](engines/advhd/file-formats.md) | Arc 归档、WS2 rot6、LNG 文本池、定制 Lua 5.3 字节码、NameTable.txt、**PTF 字体**（容器格式 + 纯字面量 LZSS 打包） |
 | [engines/advhd/ws2-opcodes.md](engines/advhd/ws2-opcodes.md) | WS2 指令集：类型码表、164 opcode 格式表（指向 `data/ws2_operand_formats.json`）、关键指令逐条语义、字节模态结论 |
-| [engines/advhd/engine-mechanics.md](engines/advhd/engine-mechanics.md) | WS2 VM 结构、LAYER_ORDER 槽位机制、ev 槽 7 字节限制、**文字渲染路径（字体装载 + backlog 膨胀边）**、文本编码路径、语言包范式 |
+| [engines/advhd/engine-mechanics.md](engines/advhd/engine-mechanics.md) | WS2 VM 结构、LAYER_ORDER 槽位机制、ev 槽 7 字节限制、**文字渲染路径（字体装载 + backlog 膨胀边）**、文本编码路径、语言包范式、**影片音频（DirectShow 渲染器选择，≥1.9 的静音回归）** |
 | [engines/advhd/pna.md](engines/advhd/pna.md) | PNA 分层图像：二进制布局、layer_id 语义、写回硬不变量、帧池比对口径 |
 | [engines/advhd/save-system.md](engines/advhd/save-system.md) | CCST 存档快照链：文件布局、块内布局、PC 字段、MessageFlag.dat、指定位置存档生成 |
 | [engines/advhd/steam-achievements.md](engines/advhd/steam-achievements.md) | Steam 成就机制：CG 显示固有 id 对、`CG_ACHIEVEMENT` 调用注入、偏移重定位与不变式自检 |
@@ -71,6 +71,8 @@
 ## 配套代码与数据
 
 - `galrev/advhd/`、`galrev/willplus/`、`galrev/krkr/`、`galrev/cmvs/`、`galrev/convert/`：与上述文档一一对应的通用库（纯标准库，游戏专属标定值全部为调用方参数）。
+- `galrev/advhd/pesection.py`：纯资源 PE 追加代码节手术（加节 + 设入口点，原有节逐字节不变）；
+  `galrev/advhd/langdll.py`：语言包 DLL 的资源重建（两条路线见该模块文档字符串）。
 - `data/ws2_operand_formats.json`：AdvHD WS2 全部 164 个 opcode 的操作数格式表。
 - `data/wsc_handlers.json`：Willplus WillAdv VM 全部 256 项 opcode handler 表。
 

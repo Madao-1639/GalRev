@@ -267,6 +267,116 @@ lua_pcallk(L, /*nargs*/ 2, /*nresults*/ 1, ...)
 
 这类「半成品」在厂商跨版本改造时很容易出现（尤其删减内容时：删了素材但表只改了名字或反过来）。⇒ 处理跨版本内容差异时，**画廊表与素材归档必须成对核对**，只核其中一份会漏掉整类缺陷。
 
+## 影片音频：DirectShow 渲染器选择（≥1.9 的回归）
+
+`CMovieLayer` 播放 `.dat` 影片（内含 MPEG）走 DirectShow。**Steam 1.9.x 起多了一步「按名字挑音频渲染器」**，这一步在 Windows 10/11 上会导致影片整体无声。
+
+### 建图顺序
+
+```
+1. CoCreateInstance(CLSID_FilterGraph)
+2. 枚举 CLSID_AudioRendererCategory，逐个比 FriendlyName：
+     len(name) > 13 ∧ name[:13] == "DirectSound: "
+     ∧ len(name[13:]) == len(AudioDevice) ∧ name[13:] == AudioDevice
+   （AudioDevice = HKCU\Software\MoeNovel\<游戏名>\AudioDevice，来自设置界面的输出设备下拉框）
+3. 命中 → moniker->BindToObject(IID_IBaseFilter) → AddFilter(renderer, "AudioRenderer")
+   不命中 → 完全不 AddFilter
+4. AddSourceFilter(file, "SOURCE")
+5. IBaseFilter::FindPin(L"Output")        ← 源滤镜引脚名随解码器不同，基本必失败
+6. 回退 → QueryInterface(IBasicAudio)
+         + IGraphBuilder::RenderFile(file)
+         + put_Volume(movieMute ? -10000 : dB(movieVolume))
+```
+
+### 缺陷成因（关键：不是匹配失败）
+
+**前缀匹配是成功的**——`AudioDevice` 有值且能对上 waveOut 设备名时才走到第 3 步。
+问题在命中的那个**具名** `DirectSound: <设备>` 渲染器在 Win10/11 上音频引脚不收音频：
+第 6 步 `RenderFile` 返回 `VFW_S_AUDIO_NOT_RENDERED (0x00040258)`，**音频引脚被整个丢弃** ⇒ 无声。
+
+第 5 步必失败本身无害（回退路径是对的）；有害的是第 3 步已经 `AddFilter` 了一个不可用渲染器，
+把音频输出位置占住，回退路径选不到别的设备。
+
+⇒ **改动渲染器名字前缀、或让它「匹配失败」，都不是正确解法**；正确解法是**一个具名渲染器都不加**。
+
+### 版本边界（二进制可判）
+
+| 样本 | 引擎版本 | 有「枚举+具名匹配」 | 有 `Default DirectSound Device` | 说明 |
+|---|---|---|---|---|
+| IMHHW 原版 | `1.02` | ❌ | ❌ | 无此代码 |
+| IMHHW Steam | `1.72c` | ✅ | ❌ | 形态① |
+| CROSS†CHANNEL Steam | `1.92a` | ✅ | ❌ | 有该路径 |
+| FD 原版 | `1.0.5.4` | ❌ | ❌ | 无此代码 |
+| FD Steam | `1.94` | ✅ | ❌ | 形态②，实测静音 |
+| ASFS 原版 | `1.41` | ✅ | ❌ | — |
+| ASFS Steam | `1.99a` | ✅ | **✅** | 已修 |
+
+> ⚠️ **原版与 Steam 版的引擎版本完全不同**（IMHHW `1.02` vs `1.72c`、ASFS `1.41` vs `1.99a`）。
+> 判版本必须读目标 exe 内嵌的 pdb 路径字面量 `VAdvHD-<版本>\...\AdvHD[_S].pdb`，
+> 拿原版 exe 判断 Steam 版行为会得出相反结论。
+
+`1.72c` 起该机制已存在；`Default DirectSound Device` 保底直到 `1.99a` 才加入。
+
+### 玩家侧触发条件
+
+`AudioDevice` 有值**且**能在 waveOut 设备名表里匹配到。值为空/匹配不到 ⇒ 第 3 步不 `AddFilter` ⇒ 正常。
+⇒ 清空该注册表值可临时绕过（代价：设置界面的设备选择失效）。
+
+### 修法：改 1 字节让所有候选被跳过
+
+把第 2 步前缀比较后的条件跳转从「不匹配才跳过」改成「无条件跳过」：
+
+```
+0x75 (jne rel8)  →  0xEB (jmp rel8)
+```
+
+结果与上游 1.99a 的保底分支等价（都让 `RenderFile` 自行选设备）。
+注意：引擎不再按启动页所选设备绑定渲染器 ⇒ **该选择不再影响影片音频**（选项本身仍在）。
+
+### 上游实际改了什么（Steam ASFS `1.99a` 实测）
+
+新增字面量 `Default DirectSound Device`（该串在 `1.99a` 出现 1 次，
+在 `1.94`／`1.92a`／`1.72c` 中均 0 次）：具名匹配不成功时改用**默认 DirectSound 渲染器**保底。
+
+**本项目做法**：不加保底分支，直接让**所有候选都被跳过**，交给 `RenderFile` 自行选设备。
+结果等价，但只改 1 字节。
+
+---|---|---|
+| 前缀比较 | `call memcmp` + `test` + `jne`（不等则跳过） | 同 |
+| 设备名比较 | **有**：`add $0x1a` 跳前缀后 `call memcmp`，再比长度 | **没有**（直接进下一步） |
+| 成功判定 | 名字与长度全等 ⇒ 跳成功路径 | 辅助调用返回 0 ⇒ 跳成功路径 |
+
+即「名字比对上就直接用」→「**还要求后续一步成功，否则当作该候选不可用**」。
+候选失败汇回枚举循环，最终一个渲染器都不加 ⇒ 退回 `RenderFile` 自行选设备。
+
+即上游是在**候选层面**加一道可用性判定；失败即等效于该候选不绑定。
+
+**定位不写死 RVA**（`.text` 加壳、各版本布局不同），运行时扫描：
+
+1. 宿主基址 = `PEB + 0x08`（`ImageBaseAddress`；常见文档写 `+0x10`，**不要照抄**）
+2. kernel32 = `PEB->Ldr(+0x0C)->InInitOrder(+0x1C)` 走 2 步取 `cur[2]`
+   （`InInitOrder` 的 `LIST_ENTRY` 在 entry `+0x10`，走链后 `cur` 已含该偏移，`cur[2]` 即 entry `+0x18` 的 `DllBase`）
+3. `.rdata` 按 2 字节步长找 `L"DirectSound: "`（13 wchar + NUL）⇒ 绝对 VA
+4. `.text` 逐字节找该 VA 的 4 字节小端出现 ⇒ `mov edx, imm32` 的立即数起点（记 `ref`）
+5. 形态校验（`b[-1]` 必须是 `0xBA`）：
+
+| 形态 | 版本 | 判据 | `jne` 位置 |
+|---|---|---|---|
+| ① 内联比较循环 | 1.72c（IMHHW Steam） | `b[4..8)=0F 43 4D D8`、`b[8..11)=66 8B 01`、`b[11..14)=66 3B 02` | `ref+14` |
+| ② memcmp | 1.94（FD Steam） | `b[4]=E8`、`b[9..12)=83 C4 04`、`b[12..14)=85 C0` | `ref+14` |
+
+两种形态的 `jne` 都在 `ref+14`；任何一项不符即**放弃改动**（安全退化）。
+1.99a 已修，该处是 `0F 93 85` 的 setae，形态不符 ⇒ 自动不生效。
+
+### 载体：`AdvHDLang.dll` 追加代码节
+
+引擎自己 `LoadLibrary` 语言资源 DLL，且它是纯资源 DLL（`AddressOfEntryPoint = 0`、无 `.reloc` 节），
+⇒ 可追加一个代码节并把入口点指过去，**不动 `.text`，原有节逐字节不变**（资源树用节内相对偏移，
+故只要节的 VirtualAddress 不变，文件数据整体后移无需修补）。通用做法见
+[methodology.md](../../methodology.md)「补丁载体与 DllMain 纪律」。
+
+实机验证（FD 1.94）：游戏主体进程里 `ref+14` 由 `0x75` 变 `0xEB`，影片有声，运行 45 秒以上仍稳定。
+
 ## 逆向与实测的经验
 
 - **复刻官方映射表时，用字节码反汇编定案，不要凭字段名猜**：`getSoundArcFileName(a, name)` 两个形参都在，但只有 `a` 有分派意义；按参数名语义（「资源名」= 文件名）直觉推断会写错，而且错后**音频静音而不报错**。把原函数 `luac53.load()` + `luadis53.dump()` 出来，看它到底 `MOVE R5 := R0` 还是 `R1`，比读逆向伪代码更直接——伪代码的形参名是逆向工具猜的。

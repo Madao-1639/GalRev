@@ -15,6 +15,25 @@
 
 工具链：设环境变量 `MINGW32_BIN` 指向含 `i686-w64-mingw32-gcc.exe`、`windres.exe` 的目录
 （或把该目录放进 PATH）。本模块不内嵌任何一部游戏的路径。
+
+## 另一条路线：追加代码节，不动资源树
+
+本模块的做法是**重新生成整棵资源树**（适合需要改字符串内容的场景）。
+若目标只是**往这个 DLL 里塞代码**（例如给宿主打运行时补丁），还有一条更省事的路：
+
+    保持各节 VirtualAddress 不变 → 把文件数据整体后移腾出 header 空间
+    → 节表末尾追加一个代码节 → 改 AddressOfEntryPoint 指向它
+
+因为资源树内部用**节内相对偏移**，`.rsrc` 的 VA 不变 ⇒ 无需重新生成资源，
+原有节可以做到**逐字节不变**（`LoadStringW` 与原件逐条相同）。
+上面那条「不能手工搬 `.rsrc` 到别的 RVA」的警告针对的是**改变节 VA**，
+此路线正是靠「VA 不动、只挪文件偏移」来规避它。
+
+约束（详见 [docs/methodology.md](../../../docs/methodology.md)「补丁载体与 DllMain 纪律」）：
+纯资源 DLL 无 `.reloc` 节 ⇒ 注入代码必须**零重定位**；`DllMain` 里不得用 `VirtualProtect`
+改宿主页（会崩，改用 `WriteProcessMemory`）；字符串字面量也会引入重定位。
+
+实例：If My Heart Had Wings -Flight Diary- 影片音频修复（引擎 ≥1.9 的 DirectShow 哑音回归）。
 """
 import ctypes
 import os
