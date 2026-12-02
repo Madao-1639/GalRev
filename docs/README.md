@@ -53,6 +53,14 @@
 | [engines/cmvs/engine-mechanics.md](engines/cmvs/engine-mechanics.md) | **资源查找槽位（外挂覆盖的根本机制）**、系统命令分发表、代理 DLL 注入形态与 DllMain 陷阱、内存写入纪律、随包字体三条硬性要求、**改默认值而非拦截读取** |
 | [engines/cmvs/text-rendering.md](engines/cmvs/text-rendering.md) | 文本渲染链路（字节合成码位 → charset → `GetGlyphOutlineA`）、换编码必做的三件事、**双字节判定的两支汇编形态**、**标点禁则码位与偏移陷阱**、排版宽度、标题栏 |
 
+## FVP 引擎卷（FAVORITE 自研）
+
+入口：[engines/fvp/README.md](engines/fvp/README.md)（引擎概述 + 新项目快速通道 + 踩坑）。
+
+| 文档 | 内容 |
+|---|---|
+| [engines/fvp/file-formats.md](engines/fvp/file-formats.md) | `.hcb` 脚本容器（code_size / header / pascal imports / sysimport 表与世代分叉 / 非标准产物）、`.bin` 资源归档（名字表 + 条目表，**`name_off` 与 `data_off` 基准不同**）、hzc1 图像块（通道数靠反推） |
+
 ## 跨引擎卷（Willplus → AdvHD）
 
 | 文档 | 内容 |
