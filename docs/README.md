@@ -59,7 +59,7 @@
 
 | 文档 | 内容 |
 |---|---|
-| [engines/fvp/file-formats.md](engines/fvp/file-formats.md) | `.hcb` 脚本容器（code_size / header / pascal imports / sysimport 表与世代分叉 / 非标准产物）、`.bin` 资源归档（名字表 + 条目表，**`name_off` 与 `data_off` 基准不同**）、hzc1 图像块（通道数靠反推） |
+| [engines/fvp/file-formats.md](engines/fvp/file-formats.md) | `.hcb` 脚本容器（code_size / header / pascal imports / sysimport 表与世代分叉 / 非标准产物）、**opcode 语义（`0x08` = `push_nil`、`0x09` = `push_true`）**、`.bin` 资源归档（名字表 + 条目表，**`name_off` 与 `data_off` 基准不同**）、hzc1 图像块（通道数靠反推） |
 
 ## 跨引擎卷（Willplus → AdvHD）
 

@@ -32,6 +32,24 @@ header                        @4+code_size
 
 **往返校验**：按 opcode 表把扫描出的指令重新编码，结果必须与原始 `code[code_size]` 逐字节相同。这是判断 opcode 表正确性的唯一可靠手段。
 
+#### `0x08` 是 `push_nil`，`0x09` 是 `push_true`
+
+`akerou/fvp` 的 `hcb_opcodes.h` 写作 `0x08 = pushtrue`、`0x09 = pushfalse`，与本表不符。按它读脚本会把「参数缺省」当成「参数为真」，多参数 API 上会静默得出反向结论。
+
+三个独立来源一致（`rfvp`）：
+
+| 位置 | `0x08` | `0x09` |
+|---|---|---|
+| `lua2hcb_compiler/src/asm.rs:opcode()` | `PushNil` | `PushTrue` |
+| `hcb2lua_decompiler/src/lua.rs` | 输出 `nil` | 输出 `true` |
+| `rfvp/src/script/opcode.rs` 枚举顺序 | `PushNil = 8` | `PushTrue = 9` |
+
+字节层验法：挑一个参数列表里同时含 `nil` 与 `true` 的调用，把反编译文本的实参逐个对齐到 call 之前的 push 序列。`0x08` 处必为 `nil`，`0x09` 处必为 `true`，参数个数必须与 push 条数相等（不等则说明取错了 push 集合）。
+
+`0x08` 在典型作品里占全部 push 类指令的绝大多数（某作品 134 万条指令中 69 万条），因为空值判断与可选参数全靠它。若某份表里 `0x08` 频次很低，该表即为误标。
+
+注：`push_false` 在本系列脚本中不作为指令出现，布尔假由比较类 opcode 产生；文档与代码统一用 `push_nil` / `push_true`。
+
 ### sysimport 表与构建世代
 
 `imports` 的顺序即 `syscall` 的下标，因此**位置敏感**：

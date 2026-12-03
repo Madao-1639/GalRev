@@ -58,9 +58,28 @@ FVP（FAVORITE Virtual Processor）是 FAVORITE 社自研的脚本引擎，用�
 
 必须同时满足「内部代码页 = 目标语言代码页」+「字体 charset = 目标语言字符集」两个条件。
 
+### HD 构建的坐标缩放包装层
+
+HD 构建的脚本比 SD 多一组函数，语义是「收到参数就乘固定系数，再转发给绘制原语」：
+
+```lua
+-- 传入两个坐标/尺寸槽位，非 nil 才乘
+a0 = FloatToInt(a3 * 2.4)
+a1 = FloatToInt(a4 * 1.8)
+PrimSetSprt(a1, a2, a0, a1)
+```
+
+系数就是两代分辨率的比：`1920/800 = 2.4`、`1080/600 = 1.8`。这类包装一对一包住全部绘制原语（`PrimSetSprt`、`PrimSetText`、`PrimSetXY`、`PrimSetWH`、`PrimSetUV`、`PrimSetTile`、`PrimSetOP`、`CursorMove`、`MotionMove`、`Dissolve`、`TextBuff`、`V3DSet`、`V3DMotion`、`SaveThumbSize`）。
+
+SD 构建里这组函数**全部不存在**，可作为两代脚本的快速判别依据：解码全库 `pushfloat`，找 `0x9a991940`（`2.4`）与 `0x6666e63f`（`1.8`），SD 为 0 次。
+
+实际调用以**直接调用原语**为主，经包装的很少，而包装自身带「参数非 nil 才乘」的守卫，立绘路径传入的是 `push_nil`，因此不落在缩放分支上。评估素材尺寸需求时按素材原生像素算，不要假定引擎会代劳。
+
 ## 资源加载
 
 ### 两级回退
+
+
 
 资源定位在单函数内完成，**先试松散文件，失败才回退归档**：
 
@@ -113,6 +132,7 @@ OpenResource(this, 脚本给的相对路径)
 3. **`mmioOpenW` 能打开任意文件**，不限于 RIFF。不要因为它来自 WINMM 就假定只能读音频。
 4. **重打包归档的图像数据会破坏前提**。压缩块（如 hzc1）的通道数由「解压后字节数 / (宽×高)」反推、帧数由解压长度推断，重压缩会改变这些推断的前提。素材一律逐字节复制。
 5. **单实例锁**：残留进程会让新进程几百毫秒后静默退出（rc=0 但无窗口）。自动化前先结束残留进程。
+6. **opcode 表抄错会静默反向结论**。`akerou/fvp` 的 `hcb_opcodes.h` 写作 `0x08 = pushtrue`、`0x09 = pushfalse`，与本表（`push_nil` / `push_true`）不符。该标法下读多参数 API 会把缺省参数读成「真值」，不报错也不影响反汇编对齐，只在语义结论上错。详见 [file-formats.md](file-formats.md) 的指令编码节。
 
 ## 本卷文档
 
