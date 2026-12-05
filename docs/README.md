@@ -60,6 +60,7 @@
 | 文档 | 内容 |
 |---|---|
 | [engines/fvp/file-formats.md](engines/fvp/file-formats.md) | `.hcb` 脚本容器（code_size / header / pascal imports / sysimport 表与世代分叉 / 非标准产物）、**opcode 语义（`0x08` = `push_nil`、`0x09` = `push_true`）**、`.bin` 资源归档（名字表 + 条目表，**`name_off` 与 `data_off` 基准不同**）、hzc1 图像块（通道数靠反推） |
+| [engines/fvp/fonts.md](engines/fvp/fonts.md) | **字体通道**：字体槽对象与 dirty 重建条件、名字来源的三个分支（`0xFFFF` / `-1`…`-5` / `>= 0`）、**枚举回调的 `elfScript` 硬编码过滤**（改 charset 会让入表数变 0）、选择器与 `TextFontSet` 生效链路、**字体选择的持久化（存档目录另有所在，字段以名字为准）**、handler 的 `this` 不是全局基址、返回值是描述符指针 |
 
 ## 跨引擎卷（Willplus → AdvHD）
 

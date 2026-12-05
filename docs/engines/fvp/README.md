@@ -58,6 +58,8 @@ FVP（FAVORITE Virtual Processor）是 FAVORITE 社自研的脚本引擎，用�
 
 必须同时满足「内部代码页 = 目标语言代码页」+「字体 charset = 目标语言字符集」两个条件。
 
+**但改完这两处还不足以让字体选择器可用**：枚举回调里有一条硬编码的 `elfScript` 过滤，改 charset 会让入表数变成 0。字体名从哪来、选择器怎么生效，见 [fonts.md](fonts.md)。
+
 ### HD 构建的坐标缩放包装层
 
 HD 构建的脚本比 SD 多一组函数，语义是「收到参数就乘固定系数，再转发给绘制原语」：
@@ -137,3 +139,4 @@ OpenResource(this, 脚本给的相对路径)
 ## 本卷文档
 
 - [file-formats.md](file-formats.md) —— `.hcb` 脚本容器与 `.bin` 资源归档的二进制布局。
+- [fonts.md](fonts.md) —— 字体通道：槽对象、名字来源三分支、枚举过滤、选择器与切换链路、选择的持久化。
