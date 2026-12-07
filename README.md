@@ -31,6 +31,7 @@ GalRev/
 │   ├── willplus/              # 老式归档/WSC 解密与反汇编
 │   ├── krkr/                  # xp3/Hxv4/PSB/TJS2/MDF 文本模型
 │   ├── cmvs/                  # PS2A 脚本容器 / PB3B 图像容器
+│   ├── fvp/                   # .hcb 容器/指令扫描 + 字节码组装与追加代码块注入
 │   └── convert/               # WSC→WS2 忠实转换器（全参数化）
 └── data/                      # 引擎级权威数据表
     ├── ws2_operand_formats.json   # AdvHD WS2 全部 164 个 opcode 的操作数格式表
@@ -42,7 +43,7 @@ GalRev/
 - **遇到 AdvHD 引擎的新游戏**：先读 `docs/engines/advhd/README.md`，按其中导航深入；工具直接 `from galrev import advhd`。
 - **遇到 Willplus 旧引擎的游戏**：先读 `docs/engines/willplus/README.md`；工具 `from galrev import willplus`。
 - **遇到 CMVS（Purple SOFTWARE）的游戏**：先读 `docs/engines/cmvs/README.md`；工具 `from galrev.cmvs import ps3, pb3`。
-- **遇到 FVP（FAVORITE 自研）的游戏**：先读 `docs/engines/fvp/README.md`；字体相关问题直接读 [fonts.md](docs/engines/fvp/fonts.md)。
+- **遇到 FVP（FAVORITE 自研）的游戏**：先读 `docs/engines/fvp/README.md`，工具 `from galrev import fvp`；字体相关问题直接读 [fonts.md](docs/engines/fvp/fonts.md)，要改脚本行为读 [file-formats.md](docs/engines/fvp/file-formats.md) 的「改写脚本」节。
 - **需要把原版内容移植到 AdvHD Steam 版**：读 `docs/cross-engine/wsc-to-ws2.md`，转换器在 `galrev/convert/`，项目专属标定值全部通过参数注入。
 - **任何逆向工作开始前**：读 `docs/methodology.md`，里面的判据与陷阱每一条都来自实打实的返工教训。
 

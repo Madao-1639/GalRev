@@ -55,11 +55,11 @@
 
 ## FVP 引擎卷（FAVORITE 自研）
 
-入口：[engines/fvp/README.md](engines/fvp/README.md)（引擎概述 + 新项目快速通道 + 踩坑）。
+入口：[engines/fvp/README.md](engines/fvp/README.md)（引擎概述 + 新项目快速通道 + 输入/命中判定 + 挂钩子的可达性与执行频率 + 踩坑）。
 
 | 文档 | 内容 |
 |---|---|
-| [engines/fvp/file-formats.md](engines/fvp/file-formats.md) | `.hcb` 脚本容器（code_size / header / pascal imports / sysimport 表与世代分叉 / 非标准产物）、**opcode 语义（`0x08` = `push_nil`、`0x09` = `push_true`）**、`.bin` 资源归档（名字表 + 条目表，**`name_off` 与 `data_off` 基准不同**）、hzc1 图像块（通道数靠反推） |
+| [engines/fvp/file-formats.md](engines/fvp/file-formats.md) | `.hcb` 脚本容器（code_size / header 字段含 **全局分区 nv·vol 与 `game_mode` 分辨率表** / imports 每项 `u8 args` / sysimport 表与世代分叉 / 非标准产物）、**opcode 语义（`0x08` = `push_nil`、`0x09` = `push_true`、`0x25` = `a >= b`、`0x27` = `a <= b`）**、**长串外移的覆盖扫描（trampoline 两种形态）**、**改写脚本：等长替换与追加代码块（三种接管形态 / 跨函数与跨基线约束 / 跳转目标落区校验）**、**全局槽动态分配**、`.bin` 资源归档（名字表 + 条目表，**`name_off` 与 `data_off` 基准不同**）、hzc1 图像块（通道数靠反推、纹理 offset 在头 `0x18`） |
 | [engines/fvp/fonts.md](engines/fvp/fonts.md) | **字体通道**：字体槽对象与 dirty 重建条件、名字来源的三个分支（`0xFFFF` / `-1`…`-5` / `>= 0`）、**枚举回调的 `elfScript` 硬编码过滤**（改 charset 会让入表数变 0）、选择器与 `TextFontSet` 生效链路、**字体选择的持久化（存档目录另有所在，字段以名字为准）**、handler 的 `this` 不是全局基址、返回值是描述符指针 |
 
 ## 跨引擎卷（Willplus → AdvHD）
@@ -79,7 +79,9 @@
 
 ## 配套代码与数据
 
-- `galrev/advhd/`、`galrev/willplus/`、`galrev/krkr/`、`galrev/cmvs/`、`galrev/convert/`：与上述文档一一对应的通用库（纯标准库，游戏专属标定值全部为调用方参数）。
+- `galrev/advhd/`、`galrev/willplus/`、`galrev/krkr/`、`galrev/cmvs/`、`galrev/fvp/`、`galrev/convert/`：与上述文档一一对应的通用库（纯标准库，游戏专属标定值全部为调用方参数）。
+- `galrev/fvp/hcb.py`：`.hcb` 容器读写（header 含全局分区与 `game_mode`）+ 跟随 trampoline 的指令扫描 + 附加区块遍历 + 覆盖自检 + 空闲全局槽分配；
+  `galrev/fvp/asm.py`：字节码组装与追加代码块注入（标签回填、`takeover_call` / `takeover_jump`、跳转目标落区校验、逐字节未改动自检）。
 - `galrev/advhd/pesection.py`：纯资源 PE 追加代码节手术（加节 + 设入口点，原有节逐字节不变）；
   `galrev/advhd/langdll.py`：语言包 DLL 的资源重建（两条路线见该模块文档字符串）。
 - `data/ws2_operand_formats.json`：AdvHD WS2 全部 164 个 opcode 的操作数格式表。
@@ -91,4 +93,5 @@
 - **把原版内容移植到 AdvHD Steam 版**：先各自读完两个引擎卷的 README 与 file-formats，再读 cross-engine/wsc-to-ws2，转换器直接用 `galrev/convert/wsc2ws2.py`。
 - **新遇到一台 krkr（KiriKiri Z + MDF 脚本）游戏**：krkr/README → methodology → file-formats → script-text；归档加密走 hxv4-crypto，补丁形态与语言域走 engine-mechanics。
 - **新遇到一台 CMVS（Purple SOFTWARE）游戏**：cmvs/README → methodology → file-formats → engine-mechanics（先确认覆盖槽位），要换文本编码再读 text-rendering。
+- **新遇到一台 FVP 引擎游戏**：fvp/README → methodology → file-formats → 需要字体就 fonts；要改脚本行为先读 file-formats 的「改写脚本」节。
 - **只想解包看内容**：methodology → 对应引擎卷 file-formats，配 `galrev` 对应子包即可。
